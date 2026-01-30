@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>Snake Game with Special Events</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            text-align: center;
+            background-color: #1a1a1a;
+            color: #fff;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: #2c3e50;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        h1 {
+            color: #f39c12;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 10px;
+        }
+        .game-info {
+            display: flex;
+            justify-content: space-around;
+            background-color: #34495e;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .info-box {
+            margin: 5px 15px;
+        }
+        .info-title {
+            color: #bdc3c7;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        .info-value {
+            color: #f1c40f;
+            font-size: 24px;
+            font-weight: bold;
+        }
+        canvas {
+            border: 3px solid #f39c12;
+            border-radius: 10px;
+            background-color: #000;
+            display: block;
+            margin: 0 auto 20px;
+        }
+        .controls {
+            background-color: #34495e;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        .event-notice {
+            background-color: #9b59b6;
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-weight: bold;
+            display: none;
+        }
+        .event-timer {
+            background-color: #e74c3c;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            display: inline-block;
+            margin-left: 10px;
+        }
+        .food-legend {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin: 10px 0;
+        }
+        .food-item {
+            display: flex;
+            align-items: center;
+            margin: 5px 15px;
+        }
+        .food-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        button {
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 5px;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #219653;
+        }
+        button#pauseBtn {
+            background-color: #f39c12;
+        }
+        button#pauseBtn:hover {
+            background-color: #e67e22;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Snake Game with Special Events</h1>
+        
+        <div class="game-info">
+            <div class="info-box">
+                <div class="info-title">SCORE</div>
+                <div id="score" class="info-value">0</div>
+            </div>
+            <div class="info-box">
+                <div class="info-title">LIFE</div>
+                <div id="life-display" class="info-value">❤️❤️❤️</div>
+            </div>
+            <div class="info-box">
+                <div class="info-title">HIGH SCORE</div>
+                <div id="high-score" class="info-value">0</div>
+            </div>
+            <div class="info-box">
+                <div class="info-title">SPEED</div>
+                <div id="speed-display" class="info-value">Normal</div>
+            </div>
+            <div class="info-box">
+                <div class="info-title">NEXT EVENT</div>
+                <div id="next-event" class="info-value">50</div>
+            </div>
+        </div>
+        
+        <div id="eventNotice" class="event-notice">
+            <span id="eventMessage">Event Active!</span>
+            <span id="eventTimer" class="event-timer">30s</span>
+        </div>
+        
+        <canvas id="gameCanvas" width="600" height="450"></canvas>
+        
+        <div class="food-legend">
+            <div class="food-item">
+                <div class="food-color" style="background-color: #e74c3c;"></div>
+                <span>Red Food (+10 score)</span>
+            </div>
+            <div class="food-item">
+                <div class="food-color" style="background-color: #3498db;"></div>
+                <span>Blue Food (Slow down)</span>
+            </div>
+            <div class="food-item">
+                <div class="food-color" style="background-color: #e84393;"></div>
+                <div>Pink Food (+1 Life)</div>
+            </div>
+            <div class="food-item">
+                <div class="food-color" style="background-color: #2c3e50;"></div>
+                <div>Black Food (Game Over)</div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button id="startBtn">Start Game</button>
+            <button id="pauseBtn">Pause</button>
+            <button id="restartBtn">Restart</button>
+            <div style="margin-top: 10px; color: #bdc3c7;">
+                Use Arrow Keys to move | Space to pause
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // ====================
+        // ゲーム変数・定数
+        // ====================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gridSize = 15;
+        const tileCountX = Math.floor(canvas.width / gridSize);
+        const tileCountY = Math.floor(canvas.height / gridSize);
+        
+        // ゲーム状態
+        let snake = [];
+        let direction = { x: 0, y: 0 };
+        let nextDirection = { x: 0, y: 0 };
+        let food = { x: 0, y: 0, type: 'red' };
+        let walls = [];
+        let score = 0;
+        let highScore = localStorage.getItem('snakeHighScore') || 0;
+        let life = 3;
+        let gameRunning = false;
+        let gamePaused = false;
+        let gameSpeed = 150; // ミリ秒
+        let lastRenderTime = 0;
+        
+        // イベント関連
+        let activeEvent = null;
+        let eventEndTime = 0;
+        let eventTimerInterval = null;
+        let nextEventScore = 50;
+        let doubleSizeActive = false;
+        
+        // DOM要素
+        const scoreElement = document.getElementById('score');
+        const lifeDisplay = document.getElementById('life-display');
+        const highScoreElement = document.getElementById('high-score');
+        const speedDisplay = document.getElementById('speed-display');
+        const nextEventElement = document.getElementById('next-event');
+        const eventNotice = document.getElementById('eventNotice');
+        const eventMessage = document.getElementById('eventMessage');
+        const eventTimer = document.getElementById('eventTimer');
+        const startBtn = document.getElementById('startBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        
+        // ====================
+        // 初期化関数
+        // ====================
+        function initGame() {
+            // Snakeの初期化
+            snake = [
+                { x: 10, y: 10 },
+                { x: 9, y: 10 },
+                { x: 8, y: 10 }
+            ];
+            
+            // 方向の初期化
+            direction = { x: 1, y: 0 };
+            nextDirection = { x: 1, y: 0 };
+            
+            // ゲーム状態の初期化
+            score = 0;
+            life = 3;
+            gameRunning = true;
+            gamePaused = false;
+            gameSpeed = 150;
+            activeEvent = null;
+            doubleSizeActive = false;
+            nextEventScore = 50;
+            
+            // 壁の初期化
+            walls = [];
+            
+            // 最初のフードを生成
+            generateFood();
+            
+            // UIの更新
+            updateScore();
+            updateLifeDisplay();
+            updateHighScore();
+            updateSpeedDisplay();
+            updateNextEventDisplay();
+            
+            // イベント通知を非表示
+            eventNotice.style.display = 'none';
+            
+            // タイマーをクリア
+            if (eventTimerInterval) {
+                clearInterval(eventTimerInterval);
+            }
+        }
+        
+        // ====================
+        // UI更新関数
+        // ====================
+        function updateScore() {
+            scoreElement.textContent = score;
+            
+            // ハイスコアの更新
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('snakeHighScore', highScore);
+                updateHighScore();
+            }
+            
+            // ライフの追加（100点ごとに1ライフ、上限5）
+            if (score > 0 && score % 100 === 0 && life < 5) {
+                life++;
+                updateLifeDisplay();
+                showTemporaryMessage("+1 Life!");
+            }
+            
+            // イベントのチェック
+            if (score >= nextEventScore && !activeEvent) {
+                triggerRandomEvent();
+                nextEventScore += 50;
+                updateNextEventDisplay();
+            }
+        }
+        
+        function updateLifeDisplay() {
+            let hearts = '';
+            for (let i = 0; i < life; i++) {
+                hearts += '❤️';
+            }
+            lifeDisplay.textContent = hearts;
+        }
+        
+        function updateHighScore() {
+            highScoreElement.textContent = highScore;
+        }
+        
+        function updateSpeedDisplay() {
+            if (gameSpeed === 150) {
+                speedDisplay.textContent = "Normal";
+            } else if (gameSpeed < 150) {
+                speedDisplay.textContent = "Fast";
+            } else {
+                speedDisplay.textContent = "Slow";
+            }
+        }
+        
+        function updateNextEventDisplay() {
+            nextEventElement.textContent = nextEventScore;
+        }
+        
+        function showTemporaryMessage(message) {
+            const tempMsg = document.createElement('div');
+            tempMsg.textContent = message;
+            tempMsg.style.position = 'absolute';
+            tempMsg.style.top = '50%';
+            tempMsg.style.left = '50%';
+            tempMsg.style.transform = 'translate(-50%, -50%)';
+            tempMsg.style.backgroundColor = 'rgba(46, 204, 113, 0.9)';
+            tempMsg.style.color = 'white';
+            tempMsg.style.padding = '10px 20px';
+            tempMsg.style.borderRadius = '5px';
+            tempMsg.style.fontWeight = 'bold';
+            tempMsg.style.zIndex = '1000';
+            tempMsg.style.fontSize = '24px';
+            document.body.appendChild(tempMsg);
+            
+            setTimeout(() => {
+                document.body.removeChild(tempMsg);
+            }, 1000);
+        }
+        
+        // ====================
+        // フード生成関数
+        // ====================
+        function generateFood() {
+            let newFood;
+            let overlapping;
+            
+            do {
+                overlapping = false;
+                
+                // ランダムな位置を生成
+                newFood = {
+                    x: Math.floor(Math.random() * tileCountX),
+                    y: Math.floor(Math.random() * tileCountY),
+                    type: getRandomFoodType()
+                };
+                
+                // Snakeとの重複チェック
+                for (let segment of snake) {
+                    if (segment.x === newFood.x && segment.y === newFood.y) {
+                        overlapping = true;
+                        break;
+                    }
+                }
+                
+                // 壁との重複チェック
+                for (let wall of walls) {
+                    if (newFood.x >= wall.x && newFood.x < wall.x + wall.width &&
+                        newFood.y >= wall.y && newFood.y < wall.y + wall.height) {
+                        overlapping = true;
+                        break;
+                    }
+                }
+                
+                // 既存のフードとの重複チェック（同じ位置にないか）
+                if (food && newFood.x === food.x && newFood.y === food.y) {
+                    overlapping = true;
+                }
+                
+            } while (overlapping);
+            
+            food = newFood;
+        }
+        
+        function getRandomFoodType() {
+            // アクティブなイベントに基づいてフードの種類を決定
+            if (activeEvent === 'foodVariety') {
+                const types = ['red', 'blue', 'pink', 'black'];
+                return types[Math.floor(Math.random() * types.length)];
+            } else {
+                // 通常時は赤のみ
+                return 'red';
+            }
+        }
+        
+        // ====================
+        // 壁生成関数
+        // ====================
+        function generateWalls(count) {
+            walls = [];
+            
+            for (let i = 0; i < count; i++) {
+                let newWall;
+                let overlapping;
+                
+                do {
+                    overlapping = false;
+                    
+                    // ランダムな位置を生成 (2x2の壁)
+                    newWall = {
+                        x: Math.floor(Math.random() * (tileCountX - 2)),
+                        y: Math.floor(Math.random() * (tileCountY - 2)),
+                        width: 2,
+                        height: 2
+                    };
+                    
+                    // Snakeとの重複チェック
+                    for (let segment of snake) {
+                        if (segment.x >= newWall.x && segment.x < newWall.x + newWall.width &&
+                            segment.y >= newWall.y && segment.y < newWall.y + newWall.height) {
+                            overlapping = true;
+                            break;
+                        }
+                    }
+                    
+                    // 既存の壁との重複チェック
+                    for (let wall of walls) {
+                        if (newWall.x < wall.x + wall.width && newWall.x + newWall.width > wall.x &&
+                            newWall.y < wall.y + wall.height && newWall.y + newWall.height > wall.y) {
+                            overlapping = true;
+                            break;
+                        }
+                    }
+                    
+                    // フードとの重複チェック
+                    if (food.x >= newWall.x && food.x < newWall.x + newWall.width &&
+                        food.y >= newWall.y && food.y < newWall.y + newWall.height) {
+                        overlapping = true;
+                    }
+                    
+                } while (overlapping);
+                
+                walls.push(newWall);
+            }
+        }
+        
+        // ====================
+        // イベントシステム
+        // ====================
+        function triggerRandomEvent() {
+            const events = ['doubleSize', 'foodVariety', 'walls'];
+            const randomEvent = events[Math.floor(Math.random() * events.length)];
+            
+            activeEvent = randomEvent;
+            eventEndTime = Date.now() + 30000; // 30秒後
+            
+            // イベント通知を表示
+            eventNotice.style.display = 'block';
+            eventNotice.style.backgroundColor = getEventColor(randomEvent);
+            
+            // イベントごとの処理
+            switch (randomEvent) {
+                case 'doubleSize':
+                    eventMessage.textContent = "DOUBLE SIZE EVENT! Snake size doubled, speed reduced!";
+                    doubleSizeActive = true;
+                    gameSpeed = 250; // 速度を遅くする
+                    updateSpeedDisplay();
+                    break;
+                    
+                case 'foodVariety':
+                    eventMessage.textContent = "FOOD VARIETY EVENT! Multiple food types appear!";
+                    break;
+                    
+                case 'walls':
+                    eventMessage.textContent = "WALLS EVENT! Obstacles appear on the field!";
+                    const wallCount = Math.floor(Math.random() * 3) + 2; // 2〜4個
+                    generateWalls(wallCount);
+                    break;
+            }
+            
+            // イベントタイマーの開始
+            updateEventTimer();
+            eventTimerInterval = setInterval(updateEventTimer, 1000);
+            
+            // 30秒後にイベント終了
+            setTimeout(endEvent, 30000);
+        }
+        
+        function getEventColor(eventType) {
+            switch (eventType) {
+                case 'doubleSize': return '#9b59b6';
+                case 'foodVariety': return '#3498db';
+                case 'walls': return '#e74c3c';
+                default: return '#9b59b6';
+            }
+        }
+        
+        function updateEventTimer() {
+            const remainingTime = Math.max(0, Math.floor((eventEndTime - Date.now()) / 1000));
+            eventTimer.textContent = `${remainingTime}s`;
+            
+            if (remainingTime <= 5) {
+                eventTimer.style.backgroundColor = '#e74c3c';
+            } else if (remainingTime <= 10) {
+                eventTimer.style.backgroundColor = '#f39c12';
+            }
+        }
+        
+        function endEvent() {
+            activeEvent = null;
+            doubleSizeActive = false;
+            
+            // イベント通知を非表示
+            eventNotice.style.display = 'none';
+            
+            // ゲーム速度をリセット
+            gameSpeed = 150;
+            updateSpeedDisplay();
+            
+            // 壁をクリア
+            walls = [];
+            
+            // フードをリセット
+            food.type = 'red';
+            
+            // タイマーをクリア
+            clearInterval(eventTimerInterval);
+            
+            // 次のフードを生成
+            generateFood();
+        }
+        
+        // ====================
+        // 衝突判定
+        // ====================
+        function checkCollision() {
+            const head = snake[0];
+            
+            // 壁との衝突
+            if (head.x < 0 || head.x >= tileCountX || head.y < 0 || head.y >= tileCountY) {
+                return 'wall';
+            }
+            
+            // 自身との衝突
+            for (let i = 1; i < snake.length; i++) {
+                if (head.x === snake[i].x && head.y === snake[i].y) {
+                    return 'self';
+                }
+            }
+            
+            // 壁（障害物）との衝突
+            for (let wall of walls) {
+                if (head.x >= wall.x && head.x < wall.x + wall.width &&
+                    head.y >= wall.y && head.y < wall.y + wall.height) {
+                    return 'wall';
+                }
+            }
+            
+            return 'none';
+        }
+        
+        // ====================
+        // ゲームロジック
+        // ====================
+        function update() {
+            if (!gameRunning || gamePaused) return;
+            
+            // 方向の更新
+            direction = { ...nextDirection };
+            
+            // 新しい頭を追加
+            const head = { ...snake[0] };
+            head.x += direction.x;
+            head.y += direction.y;
+            snake.unshift(head);
+            
+            // 衝突判定
+            const collision = checkCollision();
+            
+            if (collision !== 'none') {
+                life--;
+                updateLifeDisplay();
+                
+                if (life <= 0) {
+                    gameRunning = false;
+                    alert(`Game Over! Final Score: ${score}`);
+                    return;
+                } else {
+                    // ライフが残っている場合はSnakeをリセット
+                    snake = [
+                        { x: 10, y: 10 },
+                        { x: 9, y: 10 },
+                        { x: 8, y: 10 }
+                    ];
+                    direction = { x: 1, y: 0 };
+                    nextDirection = { x: 1, y: 0 };
+                    return;
+                }
+            }
+            
+            // フードとの衝突判定
+            if (head.x === food.x && head.y === food.y) {
+                // フードの種類に応じた効果
+                switch (food.type) {
+                    case 'red':
+                        score += 10;
+                        break;
+                        
+                    case 'blue':
+                        score += 5;
+                        // 速度を遅くする（最大300msまで）
+                        gameSpeed = Math.min(300, gameSpeed + 30);
+                        updateSpeedDisplay();
+                        break;
+                        
+                    case 'pink':
+                        score += 5;
+                        if (life < 5) {
+                            life++;
+                            updateLifeDisplay();
+                        }
+                        break;
+                        
+                    case 'black':
+                        life = 0;
+                        updateLifeDisplay();
+                        gameRunning = false;
+                        alert(`Game Over! You ate black food! Final Score: ${score}`);
+                        return;
+                }
+                
+                updateScore();
+                generateFood();
+            } else {
+                // フードを食べなかった場合はしっぽを削除
+                snake.pop();
+            }
+        }
+        
+        // ====================
+        // 描画関数
+        // ====================
+        function draw() {
+            // キャンバスクリア
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 壁の描画
+            ctx.fillStyle = '#7f8c8d';
+            for (let wall of walls) {
+                ctx.fillRect(
+                    wall.x * gridSize, 
+                    wall.y * gridSize, 
+                    wall.width * gridSize, 
+                    wall.height * gridSize
+                );
+                
+                // 壁の枠線
+                ctx.strokeStyle = '#95a5a6';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(
+                    wall.x * gridSize, 
+                    wall.y * gridSize, 
+                    wall.width * gridSize, 
+                    wall.height * gridSize
+                );
+            }
+            
+            // Snakeの描画
+            const snakeColor = activeEvent === 'doubleSize' ? '#9b59b6' : '#27ae60';
+            const sizeMultiplier = doubleSizeActive ? 2 : 1;
+            
+            for (let i = 0; i < snake.length; i++) {
+                const segment = snake[i];
+                
+                // 頭と体で色を変える
+                if (i === 0) {
+                    ctx.fillStyle = '#f1c40f'; // 頭は黄色
+                } else {
+                    ctx.fillStyle = snakeColor;
+                }
+                
+                ctx.fillRect(
+                    segment.x * gridSize, 
+                    segment.y * gridSize, 
+                    gridSize * sizeMultiplier - 2, 
+                    gridSize * sizeMultiplier - 2
+                );
+                
+                // 蛇の目（頭のみ）
+                if (i === 0) {
+                    ctx.fillStyle = '#000';
+                    const eyeSize = gridSize * 0.2;
+                    const eyeOffset = gridSize * 0.3;
+                    
+                    // 進行方向に応じて目の位置を調整
+                    let leftEyeX, leftEyeY, rightEyeX, rightEyeY;
+                    
+                    if (direction.x === 1) { // 右向き
+                        leftEyeX = segment.x * gridSize + gridSize - eyeOffset;
+                        leftEyeY = segment.y * gridSize + eyeOffset;
+                        rightEyeX = segment.x * gridSize + gridSize - eyeOffset;
+                        rightEyeY = segment.y * gridSize + gridSize - eyeOffset;
+                    } else if (direction.x === -1) { // 左向き
+                        leftEyeX = segment.x * gridSize + eyeOffset;
+                        leftEyeY = segment.y * gridSize + eyeOffset;
+                        rightEyeX = segment.x * gridSize + eyeOffset;
+                        rightEyeY = segment.y * gridSize + gridSize - eyeOffset;
+                    } else if (direction.y === 1) { // 下向き
+                        leftEyeX = segment.x * gridSize + eyeOffset;
+                        leftEyeY = segment.y * gridSize + gridSize - eyeOffset;
+                        rightEyeX = segment.x * gridSize + gridSize - eyeOffset;
+                        rightEyeY = segment.y * gridSize + gridSize - eyeOffset;
+                    } else { // 上向き
+                        leftEyeX = segment.x * gridSize + eyeOffset;
+                        leftEyeY = segment.y * gridSize + eyeOffset;
+                        rightEyeX = segment.x * gridSize + gridSize - eyeOffset;
+                        rightEyeY = segment.y * gridSize + eyeOffset;
+                    }
+                    
+                    // サイズが2倍の場合は調整
+                    if (doubleSizeActive) {
+                        leftEyeX += gridSize / 2;
+                        leftEyeY += gridSize / 2;
+                        rightEyeX += gridSize / 2;
+                        rightEyeY += gridSize / 2;
+                    }
+                    
+                    ctx.beginPath();
+                    ctx.arc(leftEyeX, leftEyeY, eyeSize, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.beginPath();
+                    ctx.arc(rightEyeX, rightEyeY, eyeSize, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            
+            // フードの描画
+            let foodColor;
+            switch (food.type) {
+                case 'red': foodColor = '#e74c3c'; break;
+                case 'blue': foodColor = '#3498db'; break;
+                case 'pink': foodColor = '#e84393'; break;
+                case 'black': foodColor = '#2c3e50'; break;
+            }
+            
+            ctx.fillStyle = foodColor;
+            ctx.beginPath();
+            const centerX = food.x * gridSize + gridSize / 2;
+            const centerY = food.y * gridSize + gridSize / 2;
+            const radius = gridSize / 2 - 1;
+            
+            // フードを円形に描画
+            ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 黒いフードにはスカルマークを描画
+            if (food.type === 'black') {
+                ctx.fillStyle = '#fff';
+                ctx.font = `${gridSize}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('☠', centerX, centerY);
+            }
+            
+            // ピンクフードにはハートマークを描画
+            if (food.type === 'pink') {
+                ctx.fillStyle = '#fff';
+                ctx.font = `${gridSize}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('❤', centerX, centerY);
+            }
+        }
+        
+        // ====================
+        // ゲームループ
+        // ====================
+        function gameLoop(currentTime) {
+            if (!gameRunning) return;
+            
+            // ゲーム速度に基づいて更新
+            if (currentTime - lastRenderTime >= gameSpeed) {
+                update();
+                draw();
+                lastRenderTime = currentTime;
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // ====================
+        // イベントリスナー
+        // ====================
+        document.addEventListener('keydown', (e) => {
+            // スペースキーでポーズ
+            if (e.key === ' ') {
+                togglePause();
+                e.preventDefault();
+                return;
+            }
+            
+            if (gamePaused || !gameRunning) return;
+            
+            // 矢印キーで方向変更
+            switch (e.key) {
+                case 'ArrowUp':
+                    if (direction.y === 0) nextDirection = { x: 0, y: -1 };
+                    break;
+                case 'ArrowDown':
+                    if (direction.y === 0) nextDirection = { x: 0, y: 1 };
+                    break;
+                case 'ArrowLeft':
+                    if (direction.x === 0) nextDirection = { x: -1, y: 0 };
+                    break;
+                case 'ArrowRight':
+                    if (direction.x === 0) nextDirection = { x: 1, y: 0 };
+                    break;
+            }
+        });
+        
+        startBtn.addEventListener('click', () => {
+            if (!gameRunning) {
+                initGame();
+                gameRunning = true;
+                requestAnimationFrame(gameLoop);
+                startBtn.textContent = "Restart Game";
+            } else {
+                initGame();
+            }
+        });
+        
+        pauseBtn.addEventListener('click', togglePause);
+        
+        restartBtn.addEventListener('click', () => {
+            initGame();
+            if (!gameRunning) {
+                gameRunning = true;
+                requestAnimationFrame(gameLoop);
+            }
+        });
+        
+        function togglePause() {
+            if (!gameRunning) return;
+            
+            gamePaused = !gamePaused;
+            pauseBtn.textContent = gamePaused ? "Resume" : "Pause";
+            
+            if (!gamePaused) {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+        
+        // ====================
+        // 初期化
+        // ====================
+        // ハイスコアの表示
+        updateHighScore();
+        
+        // 最初の描画
+        initGame();
+        draw();
+    </script>
+</body>
+</html>
